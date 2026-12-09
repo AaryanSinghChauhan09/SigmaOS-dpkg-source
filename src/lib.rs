@@ -196,15 +196,55 @@ fn tar_header(name: &str, size: usize, mode: u32, mtime: u64) -> [u8; 512] {
     h
 }
 
+/// Symlink member header: typeflag '2', size 0, target in the linkname
+/// field (offset 157, 100 bytes — longer targets are rejected rather
+/// than silently truncated like a regular-file name would be).
+fn tar_symlink_header(
+    name: &str,
+    linkname: &str,
+    mode: u32,
+    mtime: u64,
+) -> Result<[u8; 512], SourceError> {
+    if linkname.len() > 100 {
+        return Err(SourceError::Control(format!(
+            "symlink target too long for tar header: {linkname}"
+        )));
+    }
+    let mut h = tar_header(name, 0, mode, mtime);
+    h[156] = b'2';
+    h[157..157 + linkname.len()].copy_from_slice(linkname.as_bytes());
+    // recompute checksum with the linkname field populated
+    for b in &mut h[148..156] {
+        *b = b' ';
+    }
+    let chksum: u64 = h.iter().map(|b| *b as u64).sum();
+    let cs = format!("{:06o}\0 ", chksum);
+    h[148..156].copy_from_slice(cs.as_bytes());
+    Ok(h)
+}
+
+/// Emit one tar member for `abs`: symlinks stay symlinks (typeflag '2'),
+/// everything else is stored as a regular file with its contents.
+fn tar_member(arcname: &str, abs: &Path, mode: u32, mtime: u64) -> Result<Vec<u8>, SourceError> {
+    if fs::symlink_metadata(abs)?.file_type().is_symlink() {
+        let target = fs::read_link(abs)?;
+        let t = target.to_string_lossy().into_owned();
+        let h = tar_symlink_header(arcname, &t, 0o777, mtime)?;
+        return Ok(h.to_vec());
+    }
+    let data = fs::read(abs)?;
+    let mut out = tar_header(arcname, data.len(), mode, mtime).to_vec();
+    out.extend_from_slice(&data);
+    out.extend(std::iter::repeat_n(0u8, (512 - (data.len() % 512)) % 512));
+    Ok(out)
+}
+
 /// xz-compressed ustar tarball. `prefix_map` maps archive path → fs path;
 /// arcname is the key (e.g. "realpkg/debian/control").
 fn build_tarball_xz(entries: &[(String, PathBuf, u32, u64)]) -> Result<Vec<u8>, SourceError> {
     let mut tar = Vec::new();
     for (arcname, abs, mode, mtime) in entries {
-        let data = fs::read(abs)?;
-        tar.extend_from_slice(&tar_header(arcname, data.len(), *mode, *mtime));
-        tar.extend_from_slice(&data);
-        tar.extend(std::iter::repeat_n(0u8, (512 - (data.len() % 512)) % 512));
+        tar.extend_from_slice(&tar_member(arcname, abs, *mode, *mtime)?);
     }
     tar.extend_from_slice(&vec![0u8; 1024]);
     let mut xz = xz2::write::XzEncoder::new(Vec::new(), 6);
@@ -217,10 +257,7 @@ fn build_tarball_xz(entries: &[(String, PathBuf, u32, u64)]) -> Result<Vec<u8>, 
 fn build_tarball_gz(entries: &[(String, PathBuf, u32, u64)]) -> Result<Vec<u8>, SourceError> {
     let mut tar = Vec::new();
     for (arcname, abs, mode, mtime) in entries {
-        let data = fs::read(abs)?;
-        tar.extend_from_slice(&tar_header(arcname, data.len(), *mode, *mtime));
-        tar.extend_from_slice(&data);
-        tar.extend(std::iter::repeat_n(0u8, (512 - (data.len() % 512)) % 512));
+        tar.extend_from_slice(&tar_member(arcname, abs, *mode, *mtime)?);
     }
     tar.extend_from_slice(&vec![0u8; 1024]);
     let mut gz = GzEncoder::new(Vec::new(), Compression::default());
@@ -659,6 +696,34 @@ mod tests {
             .unwrap();
         let listing = String::from_utf8_lossy(&t.stdout);
         assert!(listing.contains("./debian/control"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn arrange_symlink_act_build_assert_preserved() {
+        // Symlinks must stay symlinks in the tarball (typeflag '2'),
+        // not be dereferenced into regular files.
+        let dir = std::env::temp_dir().join(format!("dss-{}", std::process::id()));
+        let src = dir.join("hello-1.0");
+        let deb = src.join("debian");
+        fs::create_dir_all(&deb).unwrap();
+        fs::write(deb.join("changelog"), "hello (1.0) unstable; urgency=low\n\n  * native\n\n -- A <a@b>  Mon, 01 Jan 2024 00:00:00 +0000\n").unwrap();
+        fs::write(deb.join("control"), "Source: hello\nSection: utils\nMaintainer: A <a@b>\n\nPackage: hello\nArchitecture: all\nDescription: hi\n x\n").unwrap();
+        fs::create_dir_all(deb.join("source")).unwrap();
+        fs::write(deb.join("source/format"), "3.0 (native)\n").unwrap();
+        fs::write(src.join("real.txt"), "data\n").unwrap();
+        std::os::unix::fs::symlink("real.txt", src.join("link.txt")).unwrap();
+        let r = build_source_package(&src, &dir.join("out")).unwrap();
+        let t = std::process::Command::new("tar")
+            .arg("tvf")
+            .arg(&r.tarball)
+            .output()
+            .unwrap();
+        let listing = String::from_utf8_lossy(&t.stdout);
+        assert!(
+            listing.contains("link.txt -> real.txt"),
+            "symlink not preserved: {listing}"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
