@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dpkg-source
 - **Description:** dpkg-source-compatible Debian source package builder (.dsc + tarballs)
-- **Implementation:** Rust crate — 2 source file(s), ~813 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~863 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 0
-- **Last commit:** dpkg-source: preserve symlinks in source tarballs (2026-12-09)
-- **Working tree:** 1 uncommitted change(s)
+- **Last commit:** Match real dpkg-source artifact naming and member paths (2026-12-09)
+- **Working tree:** clean
 
 ## Connection status
 
