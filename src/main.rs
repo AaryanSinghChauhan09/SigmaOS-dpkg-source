@@ -1,0 +1,65 @@
+#![forbid(unsafe_code)]
+//! dpkg-source — build Debian source packages (.dsc + tarballs).
+//! Implements the `-b/--build` direction; `-x` extraction is not yet
+//! supported (reported honestly).
+
+use sigmaos_dpkg_source::{build_source_package, SourceError};
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+fn usage() -> ! {
+    eprintln!("usage: dpkg-source -b <source-dir> [-o <out-dir>]");
+    eprintln!("  builds <pkg>_<version>.dsc + .debian.tar.gz (+ orig ref)");
+    std::process::exit(2);
+}
+
+fn main() -> ExitCode {
+    let mut src: Option<PathBuf> = None;
+    let mut out: Option<PathBuf> = None;
+    let mut build = false;
+    let mut args = std::env::args().skip(1).peekable();
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "-b" | "--build" => build = true,
+            "-o" | "--output-dir" => out = args.next().map(PathBuf::from),
+            "-x" | "--extract" => {
+                eprintln!("dpkg-source: -x/--extract not yet supported");
+                return ExitCode::FAILURE;
+            }
+            "-h" | "--help" => usage(),
+            s if s.starts_with('-') => usage(),
+            s => {
+                if src.is_none() {
+                    src = Some(PathBuf::from(s));
+                }
+            }
+        }
+    }
+    if !build {
+        // Default action with a dir arg is --build (like real dpkg-source
+        // requires an action flag; we accept bare dir as build for ergonomics).
+    }
+    let src = match src {
+        Some(s) => s,
+        None => usage(),
+    };
+    let out = out.unwrap_or_else(|| src.join(".."));
+    match build_source_package(&src, &out) {
+        Ok(r) => {
+            println!("{}", r.dsc_path.display());
+            println!("{}", r.tarball.display());
+            if let Some(o) = &r.orig_tarball {
+                println!("{}", o.display());
+            }
+            ExitCode::SUCCESS
+        }
+        Err(SourceError::MissingTarball(m)) => {
+            eprintln!("dpkg-source: {}", m);
+            ExitCode::FAILURE
+        }
+        Err(e) => {
+            eprintln!("dpkg-source: {}", e);
+            ExitCode::FAILURE
+        }
+    }
+}

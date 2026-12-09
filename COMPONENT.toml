@@ -1,0 +1,16 @@
+[component]
+name = "SigmaOS-dpkg-source"
+tier = 2
+stability = "beta"
+language = "rust"
+description = "dpkg-source-compatible Debian source package builder (.dsc + tarballs)"
+upstream = []
+
+[contract]
+provides = ["dpkg-source", "sigmaos-dpkg-source"]
+depends_on = []
+
+[maturity]
+status = "Implemented"
+test_evidence = "cargo test"
+next_milestone = "-x extraction, --diffghz, signature support"

@@ -1,0 +1,21 @@
+[package]
+name = "sigmaos-dpkg-source"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "dpkg-source-compatible Debian source package builder (.dsc + tarballs)"
+
+[lib]
+name = "sigmaos_dpkg_source"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dpkg-source"
+path = "src/main.rs"
+
+[dependencies]
+flate2 = "1"
+md-5 = "0.10"
+sha2 = "0.10"
+sha1 = "0.10"
+xz2 = "0.1"
