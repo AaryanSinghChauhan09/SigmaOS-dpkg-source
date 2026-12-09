@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dpkg-source
 - **Description:** dpkg-source-compatible Debian source package builder (.dsc + tarballs)
-- **Implementation:** Rust crate — 2 source file(s), ~748 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~813 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 0
-- **Last commit:** dpkg-source-compatible source package builder (-b direction) (68 seconds ago)
-- **Working tree:** clean
+- **Last commit:** dpkg-source: preserve symlinks in source tarballs (2026-12-09)
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
@@ -29,7 +29,6 @@ Inspired by: dpkg-source (dpkg-dev)
 - Study the named open-source counterpart(s) for interface,
   edge-case, and packaging conventions; adopt what fits SigmaOS
   identity and record deliberate divergences in the wiki.
-
 Fleet-wide rules (apply to every change in this repo):
 
 - SigmaOS-native code and docs only — no upstream project references;

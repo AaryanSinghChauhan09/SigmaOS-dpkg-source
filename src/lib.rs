@@ -161,6 +161,16 @@ pub fn split_version(v: &str) -> (String, Option<String>) {
     }
 }
 
+/// Version as it appears in artifact filenames: the epoch (`N:`) is
+/// stripped — real dpkg-source never puts `:` in .dsc/tarball names
+/// (`1:2.0-1` → `2.0-1`), while the .dsc `Version:` field keeps it.
+pub fn filename_version(v: &str) -> &str {
+    match v.find(':') {
+        Some(i) if v[..i].chars().all(|c| c.is_ascii_digit()) && i > 0 => &v[i + 1..],
+        _ => v,
+    }
+}
+
 // ---------- tar writer ----------
 
 fn write_octal(field: &mut [u8], v: u64) {
@@ -381,6 +391,9 @@ pub fn source_format(debian_dir: &Path, version: &str) -> String {
 }
 
 pub fn build_source_package(src_dir: &Path, out_dir: &Path) -> Result<DscResult, SourceError> {
+    // Canonicalize so parent-dir lookups (orig tarball search, default
+    // output dir) work when the caller passes "." or a relative path.
+    let src_dir = src_dir.canonicalize()?;
     let debian_dir = src_dir.join("debian");
     if !debian_dir.is_dir() {
         return Err(SourceError::Control(format!(
@@ -434,6 +447,9 @@ pub fn build_source_package(src_dir: &Path, out_dir: &Path) -> Result<DscResult,
 
     fs::create_dir_all(out_dir)?;
 
+    // Artifact filenames use the epoch-stripped version.
+    let fnver = filename_version(&head.version).to_string();
+
     // ---- tarball ----
     let (tarball_name, tarball_bytes, orig_path) = if is_native {
         // Whole source tree under <basename>/ prefix.
@@ -442,7 +458,7 @@ pub fn build_source_package(src_dir: &Path, out_dir: &Path) -> Result<DscResult,
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_else(|| "source".to_string());
         let mut files = Vec::new();
-        collect_tree(src_dir, src_dir, &mut files)?;
+        collect_tree(&src_dir, &src_dir, &mut files)?;
         let mut entries = Vec::new();
         for (rel, abs) in files {
             let arc = format!("{}/{}", base, rel);
@@ -451,32 +467,37 @@ pub fn build_source_package(src_dir: &Path, out_dir: &Path) -> Result<DscResult,
             entries.push((arc, abs, mode, mt));
         }
         entries.sort_by(|a, b| a.0.cmp(&b.0));
-        let name = format!("{}_{}.tar.xz", head.package, head.version);
+        let name = format!("{}_{}.tar.xz", head.package, fnver);
         (name, build_tarball_xz(&entries)?, None)
     } else {
-        // debian/ dir only, ./debian/ prefix.
+        // debian/ dir only, `debian/` prefix (no `./` — matches real
+        // dpkg-source member names).
         let mut files = Vec::new();
         collect_tree(&debian_dir, &debian_dir, &mut files)?;
         let mut entries = Vec::new();
         for (rel, abs) in files {
-            let arc = format!("./debian/{}", rel);
+            let arc = format!("debian/{}", rel);
             let mode = file_mode(&abs);
             let mt = file_mtime(&abs);
             entries.push((arc, abs, mode, mt));
         }
         entries.sort_by(|a, b| a.0.cmp(&b.0));
-        let name = format!("{}_{}-debian.tar.xz", head.package, head.version);
+        // Real name: <pkg>_<version>.debian.tar.xz (dot before
+        // "debian", full epoch-stripped version).
+        let name = format!("{}_{}.debian.tar.xz", head.package, fnver);
         (name, build_tarball_xz(&entries)?, None)
     };
 
-    // orig tarball for quilt
+    // orig tarball for quilt — real dpkg-source looks in the parent
+    // directory of the source tree; accept src_dir as a fallback.
     let orig_path = if is_quilt {
         let (upstream, _) = split_version(&head.version);
-        let needle = format!("{}_{}.orig.tar.", head.package, upstream);
+        let up_nom = filename_version(&upstream);
+        let needle = format!("{}_{}.orig.tar.", head.package, up_nom);
         let mut found = None;
         for dir in [
+            src_dir.parent().unwrap_or(&src_dir).to_path_buf(),
             src_dir.to_path_buf(),
-            src_dir.parent().unwrap_or(src_dir).to_path_buf(),
         ] {
             if let Ok(rd) = fs::read_dir(&dir) {
                 for e in rd.flatten() {
@@ -587,7 +608,7 @@ pub fn build_source_package(src_dir: &Path, out_dir: &Path) -> Result<DscResult,
         d.push_str(&format!(" {} {} {}\n", md5_hex(&data), data.len(), t.name));
     }
 
-    let dsc_name = format!("{}_{}.dsc", head.package, head.version);
+    let dsc_name = format!("{}_{}.dsc", head.package, fnver);
     let dsc_path = out_dir.join(&dsc_name);
     fs::write(&dsc_path, &d)?;
 
@@ -685,17 +706,46 @@ mod tests {
             .file_name()
             .unwrap()
             .to_string_lossy()
-            .contains("-debian.tar.xz"));
+            .ends_with(".debian.tar.xz"));
         assert!(r.dsc_text.contains("pkg_1.0.orig.tar.xz"));
         assert!(r.dsc_text.contains(" pkg deb utils optional arch=amd64"));
-        // verify tarball contains ./debian/ entries
+        // verify tarball contains debian/ entries (no ./ prefix)
         let t = std::process::Command::new("tar")
             .arg("tJf")
             .arg(&r.tarball)
             .output()
             .unwrap();
         let listing = String::from_utf8_lossy(&t.stdout);
-        assert!(listing.contains("./debian/control"));
+        assert!(listing.contains("debian/control"));
+        assert!(!listing.contains("./debian/control"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn arrange_epoch_act_build_assert_epoch_stripped_filenames() {
+        // Real dpkg-source strips the epoch from artifact filenames
+        // (pkge 1:2.0-1 → pkge_2.0.orig.tar.*, pkge_2.0-1.debian.tar.xz,
+        // pkge_2.0-1.dsc) while Version: keeps the epoch.
+        let dir = std::env::temp_dir().join(format!("dse-{}", std::process::id()));
+        let src = dir.join("pkge-1.0");
+        let deb = src.join("debian");
+        fs::create_dir_all(deb.join("source")).unwrap();
+        fs::write(deb.join("changelog"), "pkge (1:2.0-1) unstable; urgency=low\n\n  * epoch\n\n -- A <a@b>  Mon, 01 Jan 2024 00:00:00 +0000\n").unwrap();
+        fs::write(deb.join("control"), "Source: pkge\nSection: utils\n\nPackage: pkge\nArchitecture: amd64\nDescription: p\n x\n").unwrap();
+        fs::write(deb.join("source/format"), "3.0 (quilt)\n").unwrap();
+        // orig tarball in the parent dir, epoch-stripped name
+        fs::write(dir.join("pkge_2.0.orig.tar.gz"), b"fake-orig").unwrap();
+        let out = dir.join("out");
+        let r = build_source_package(&src, &out).unwrap();
+        let tar_name = r.tarball.file_name().unwrap().to_string_lossy().to_string();
+        assert_eq!(tar_name, "pkge_2.0-1.debian.tar.xz");
+        assert_eq!(
+            r.dsc_path.file_name().unwrap().to_string_lossy(),
+            "pkge_2.0-1.dsc"
+        );
+        assert!(r.dsc_text.contains("Version: 1:2.0-1"));
+        assert!(r.dsc_text.contains("pkge_2.0.orig.tar.gz"));
+        assert!(!r.dsc_text.contains("1:2.0.orig"));
         let _ = fs::remove_dir_all(&dir);
     }
 
