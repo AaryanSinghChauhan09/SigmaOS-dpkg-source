@@ -7,10 +7,16 @@ use sigmaos_dpkg_source::{build_source_package, SourceError};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+const USAGE: &str = "usage: dpkg-source -b <source-dir> [-o <out-dir>]";
+
 fn usage() -> ! {
-    eprintln!("usage: dpkg-source -b <source-dir> [-o <out-dir>]");
-    eprintln!("  builds <pkg>_<version>.dsc + .debian.tar.gz (+ orig ref)");
+    eprintln!("{USAGE}");
     std::process::exit(2);
+}
+
+fn help() -> ! {
+    println!("{USAGE}");
+    std::process::exit(0);
 }
 
 fn main() -> ExitCode {
@@ -26,7 +32,7 @@ fn main() -> ExitCode {
                 eprintln!("dpkg-source: -x/--extract not yet supported");
                 return ExitCode::FAILURE;
             }
-            "-h" | "--help" => usage(),
+            "-h" | "--help" => help(),
             s if s.starts_with('-') => usage(),
             s => {
                 if src.is_none() {
