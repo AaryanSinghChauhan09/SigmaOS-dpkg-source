@@ -1,6 +1,6 @@
 ---
 name: sigmaos-dpkg-source-maintenance
-description: Maintain SigmaOS-dpkg-source (system): dpkg-source-compatible Debian source package builder (.dsc + tarballs)
+description: "Maintain SigmaOS-dpkg-source (system): dpkg-source-compatible Debian source package builder (.dsc + tarballs)"
 ---
 
 # SigmaOS-dpkg-source Maintenance & Parity Skill
