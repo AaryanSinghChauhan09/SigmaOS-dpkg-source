@@ -1,5 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #![forbid(unsafe_code)]
-//! dpkg-source — build Debian source packages (.dsc + tarballs).
+//! dpkg-source — build SigmaOS Debian-format source packages (.dsc + tarballs).
 //! Implements the `-b/--build` direction; `-x` extraction is not yet
 //! supported (reported honestly).
 
@@ -27,7 +28,9 @@ fn main() -> ExitCode {
     while let Some(a) = args.next() {
         match a.as_str() {
             "-b" | "--build" => build = true,
-            "-o" | "--output-dir" => out = args.next().map(PathBuf::from),
+            "-o" | "--output-dir" => {
+                out = Some(PathBuf::from(args.next().unwrap_or_else(|| usage())));
+            }
             "-x" | "--extract" => {
                 eprintln!("dpkg-source: -x/--extract not yet supported");
                 return ExitCode::FAILURE;
