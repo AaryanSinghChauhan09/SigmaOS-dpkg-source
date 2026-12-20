@@ -1,6 +1,18 @@
-# SigmaOS-dpkg-source
-SigmaOS component. GPL-3.0-or-later. Rolling release.
-No unsafe code. AAA tests. No secrets in code.
+# SigmaOS-dpkg-source Wiki
+
+Welcome to the SigmaOS-dpkg-source documentation.
+
+dpkg-source-compatible Debian source package builder (.dsc + tarballs).
+
+## Pages
+
+- [dpkg-source_Wiki](dpkg-source_Wiki.md)
+
+## Quick links
+
+- [README](../README.md) — quick-start and usage
+- [COMPONENT.toml](../COMPONENT.toml) — SigmaOS component metadata
+- [STATUS.md](../STATUS.md) — component status and agent notes
 
 ## Debian-track readiness
 
