@@ -1,18 +1,45 @@
 # SigmaOS-dpkg-source
-SigmaOS component. License: GPL-3.0-or-later. Rolling release.
-## Build
-```sh
-cargo build && cargo test
-```
-## Packaging
 
-`scripts/build-deb.sh` builds the binary with cargo and packs it as
-`{pkg}_<ver>_<arch>.deb` via `dpkg-deb` for the SigmaOS Debian overlay
-(`SigmaOS-pkgs-deb`, suite `trixie-sigmaos`). The binary
-installs as `/usr/bin/{pkg}` — never the upstream archive name — so
-it cannot collide with the corresponding Debian package.
-`tests/build-deb.sh` verifies the package. Flags: `--debug`,
-`--output=DIR`, `--version=VER` (default `0.1.0-1` from `Cargo.toml`).
+> `dpkg-source`-compatible Debian source package builder
+
+Builds Debian source packages (`.dsc` + orig/debian tarballs) from an
+unpacked source tree — the `dpkg-buildpackage` counterpart that packages
+source rather than binaries.
+
+## Details
+
+- **Kind:** binary + library (`sigmaos-dpkg-source`)
+- **Language:** Rust
+- **Maturity:** Implemented — `cargo test`; `tests/build-deb.sh` PASS
+- **License:** GPL-3.0-or-later
+
+## Build & Test
+
+```sh
+cargo build --release
+cargo test
+cargo clippy -- -D warnings
+cargo fmt --check
+tests/build-deb.sh
+```
+
+## Usage
+
+```sh
+sigmaos-dpkg-source --build [--output-dir DIR] [source-dir]
+sigmaos-dpkg-source --extract <package.dsc|debian.tar.*>
+```
+
+`--build` produces the `.dsc` plus `orig`/`debian` tarballs;
+`--extract` unpacks a source package back into a tree. See `--help` for
+the full option set.
+
+## What's next
+
+`-x` extraction polish, `--diffghz`, and signature support — see
+`COMPONENT.toml`.
 
 ## See Also
-- [SigmaOS](https://github.com/AaryanSinghChauhan09/SigmaOS)
+
+- [SigmaOS-dpkg-gencontrol](https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-gencontrol)
+- [SigmaOS-dpkg-parsechangelog](https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-parsechangelog)
