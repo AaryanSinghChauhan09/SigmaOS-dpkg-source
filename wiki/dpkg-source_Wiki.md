@@ -6,7 +6,7 @@ dpkg-source-compatible Debian source package builder (.dsc + tarballs)
 
 SigmaOS-dpkg-source is a SigmaOS component. **Language:** rust · **Tier:** 2 · **Stability:** beta
 
-**Provides:** `dpkg-source` `sigmaos-dpkg-source`
+**Provides:** `dpkg-source`, `sigmaos-dpkg-source`
 
 **Depends on:** (none)
 
