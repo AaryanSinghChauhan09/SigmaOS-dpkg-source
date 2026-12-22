@@ -15,7 +15,7 @@
 
 ## Contract
 
-- Provides:  dpkg-source  sigmaos-dpkg-source
+- Provides:  `dpkg-source`, `sigmaos-dpkg-source`
 - Depends on:  
 - Interconnect hook: `tools-sigmaos.sh`
 
