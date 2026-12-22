@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dpkg-source
 - **Description:** dpkg-source-compatible Debian source package builder (.dsc + tarballs)
-- **Implementation:** Rust — 3 source file(s), ~919 LOC + 3 shell script(s), ~208 LOC
+- **Implementation:** Rust — 15 source file(s), ~7272 LOC + 3 shell script(s), ~208 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 1
-- **Last commit:** docs(status): add generated What's-next block (maturity + milestone) (2026-12-21)
-- **Working tree:** 1 uncommitted change(s)
+- **Last commit:** chore: sync Cargo.toml description from component manifest (2026-12-22)
+- **Working tree:** 13 uncommitted change(s)
 
 ## Connection status
 
