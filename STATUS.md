@@ -56,9 +56,9 @@ GPL-3.0-or-later, SigmaOS identity, no upstream references, fail-fast, secure de
 ## What's next
 
 - **Declared maturity:** `Implemented`
-- **Next milestone:** --diffghz, signature support, wider fixture coverage
-- **Test evidence:** cargo test; tests/build-deb.sh PASS; differential-verified ~50 scenarios byte-identical vs dpkg-source 1.22.6 (2026-12-23)
-- Declared next milestone: --diffghz, signature support, wider fixture coverage
+- **Next milestone:** signature-verification paths (`--require-valid-signature`, keyrings), 3.0 (git)/(bzr)/(custom) depth, wider fixture coverage
+- **Test evidence:** cargo test; tests/build-deb.sh PASS; faithful port of dpkg-source 1.22.6 differential-verified (2026-12-23): 26/27 CLI scenarios byte-identical (1 = tempfile-name readdir nondeterminism, real-vs-real differs); `-b` artifacts byte-identical for 1.0, 3.0 (native), 3.0 (quilt); `-x` .dsc trees+streams identical; perl `$!`/`$?`/`$@` exit-status model emulated
+- Declared next milestone: signature-verification paths (`--require-valid-signature`, keyrings), 3.0 (git)/(bzr)/(custom) depth, wider fixture coverage
 - Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
 - Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
 

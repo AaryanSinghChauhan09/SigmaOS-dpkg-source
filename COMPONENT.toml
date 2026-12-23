@@ -13,5 +13,5 @@ depends_on = []
 
 [maturity]
 status = "Implemented"
-test_evidence = "cargo test; tests/build-deb.sh PASS; differential-verified ~50 scenarios byte-identical vs dpkg-source 1.22.6 (2026-12-23)"
-next_milestone = "--diffghz, signature support, wider fixture coverage"
+test_evidence = "cargo test; tests/build-deb.sh PASS; faithful port of dpkg-source 1.22.6 differential-verified (2026-12-23): 26/27 CLI scenarios byte-identical, -b artifacts byte-identical for 1.0/3.0-native/3.0-quilt, -x .dsc trees+streams identical, perl $!/$?/$@ exit-status model emulated"
+next_milestone = "signature-verification paths (--require-valid-signature, keyrings), 3.0 (git)/(bzr)/(custom) depth, wider fixture coverage"

@@ -25,12 +25,12 @@ Use this skill whenever modifying `SigmaOS-dpkg-source` code, tests, manifests, 
 
 ## 2. Current Status
 
-- **Working State:** Implemented — dpkg-source CLI/library present; faithful-port audit pending
-- **Maturity:** Functional; pre-parity-audit
-- **Test Evidence:** cargo tests + tests/build-deb.sh PASS; **differential-verified ~50 scenarios byte-identical vs dpkg-source 1.22.6 (2026-12-23)** — all formats (1.0/2.0/3.0 native+quilt), -Z compressions, -i/-I, -D/-U/-V/-c/-l/-F, hooks, -x extraction, error paths, SOURCE_DATE_EPOCH
-- **Next Milestone:** --diffghz, signature support, wider fixture coverage
+- **Working State:** Faithful port complete — full `dpkg-source` 1.22.6 module chain ported (`src/package.rs`, `pkg_v1.rs`, `pkg_v2.rs`, `pkg_v3*.rs`, `archive.rs`, `patch.rs`, `quilt.rs`, `binaryfiles.rs`, `compression.rs`, `control.rs`, `checksums.rs`, `openpgp.rs`, `vendor.rs`, `conf.rs`, `substvars.rs`, `pathutil.rs`, `functions.rs`, `proc.rs`)
+- **Maturity:** Functional; differential-verified vs reference
+- **Test Evidence:** cargo test + tests/build-deb.sh PASS; **differential-verified vs dpkg-source 1.22.6 (2026-12-23, `c6877ad`)** — 26/27 CLI scenarios byte-identical (sole diff = tempfile-name readdir nondeterminism, real-vs-real differs); `-b` artifacts byte-identical for 1.0, 3.0 (native), 3.0 (quilt); `-x` .dsc trees+streams identical
+- **Next Milestone:** signature-verification paths (`--require-valid-signature`, keyrings), 3.0 (git)/(bzr)/(custom) depth, wider fixture coverage
 - **CI Workflows:** .github/workflows/ci.yml
-- **Git State:** `main` @ c943bb8 clean, pushed
+- **Git State:** `main` @ c6877ad clean, pushed
 
 ## 3. Rules & Guidelines
 
@@ -62,6 +62,29 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo build
 cargo test
 ```
+
+### 3.4 Perl `$!`/`$?`/`$@` exit-status model (learned via differential testing)
+
+Exit-code parity depends on emulating perl's globals — divergences here
+produce wrong exit codes with identical stderr:
+
+- `die` exit = `$!` (nonzero) else decoded `$?` else 255 — `$!` WINS
+  over `$?` (verified: `$!=2; system("false"); die` → exit 2).
+- Filetests (`-e`/`-f`/`-d`/`-l`/`-s`/`-r`/`-x`) set `$!` on failure,
+  preserve on success; `-x` uses `access(X_OK)` (dirs count).
+- Successful `open`/`sysopen` leaves `$!` = ENOTTY(25); successful
+  `read`/`sysread` resets `$!` = 0; `print`/`write`/`close` preserve.
+- Pipe `close`/`pclose` after clean child exit resets `$!` = 0;
+  `system()`/`waitpid` do NOT touch `$!`.
+- Cold `require` (first load of a module) clears `$!` = 0; warm
+  requires preserve it — model via `dp::perl_require(module)`.
+- `fork()` children inherit the `setup_color` probe state — use
+  `dp::color_probed()` when emulating child-side report/die.
+- `File::Find` order: within a dir, non-dir entries `wanted()` inline
+  in readdir order; dirs deferred (wanted+recursion) in readdir order,
+  capped at `st_nlink - 2` — see `patch.rs::file_find_order`.
+- Main script: dir arg `.` → `$dir = basename(getcwd()); chdir '..'`
+  (build artifacts land in the PARENT directory).
 
 ## 4. Competitor Gap Analysis
 

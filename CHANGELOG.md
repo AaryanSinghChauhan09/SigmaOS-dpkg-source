@@ -4,6 +4,11 @@
 
 ### Added
 
+- faithful Rust port of dpkg-source 1.22.6: full module chain
+  (Dpkg::Source::Package + V1/V2/V3 formats, Archive, Patch, Quilt,
+  BinaryFiles, Compression, Control, Checksums, OpenPGP, Vendor,
+  Conf) with perl-faithful `$!`/`$?`/`$@` exit-status model
+  (2026-12-23, `5a15edc`..`c6877ad`)
 - ship changelog.Debian.gz in .deb payload (2026-12-20, `379e21b`)
 - add .deb packaging for the SigmaOS Debian overlay (2026-12-20, `c4ac30b`)
 
