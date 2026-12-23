@@ -4,7 +4,6 @@
 
 use std::fs;
 use std::io::Read;
-use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::Mutex;
 
@@ -797,37 +796,58 @@ pub fn tempdir_tmpdir(template: &str) -> String {
     tempdir(template, &dir)
 }
 
-/// `-e $file` perl truth test on a path.
+/// perl filetest semantics: the underlying stat/access sets `$!` on
+/// failure and leaves it untouched on success.
+fn ft_meta(path: &str) -> Option<fs::Metadata> {
+    match fs::metadata(path) {
+        Ok(m) => Some(m),
+        Err(e) => {
+            dp::set_errno(&e);
+            None
+        }
+    }
+}
+
+/// `-e $file` — stat(2), follows symlinks.
 pub fn perl_e(path: &str) -> bool {
-    Path::new(path).exists() || Path::new(path).is_symlink()
+    ft_meta(path).is_some()
 }
 
 /// `-f $file`.
 pub fn perl_f(path: &str) -> bool {
-    Path::new(path).is_file()
+    ft_meta(path).map(|m| m.is_file()).unwrap_or(false)
 }
 
 /// `-d $file`.
 pub fn perl_d(path: &str) -> bool {
-    Path::new(path).is_dir()
+    ft_meta(path).map(|m| m.is_dir()).unwrap_or(false)
 }
 
-/// `-l $file`.
+/// `-l $file` — lstat(2).
 pub fn perl_l(path: &str) -> bool {
-    Path::new(path)
-        .symlink_metadata()
-        .map(|m| m.file_type().is_symlink())
-        .unwrap_or(false)
+    match fs::symlink_metadata(path) {
+        Ok(m) => m.file_type().is_symlink(),
+        Err(e) => {
+            dp::set_errno(&e);
+            false
+        }
+    }
 }
 
 /// `-s $file` — size > 0.
 pub fn perl_s(path: &str) -> bool {
-    fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false)
+    ft_meta(path).map(|m| m.len() > 0).unwrap_or(false)
 }
 
 /// `-r $file` — readable by real uid/gid (access(2) R_OK).
 pub fn perl_r(path: &str) -> bool {
-    rustix::fs::access(path, rustix::fs::Access::READ_OK).is_ok()
+    match rustix::fs::access(path, rustix::fs::Access::READ_OK) {
+        Ok(()) => true,
+        Err(e) => {
+            dp::set_errno(&std::io::Error::from_raw_os_error(e.raw_os_error()));
+            false
+        }
+    }
 }
 
 /// `unlink($file)` — dies like perl on failure.

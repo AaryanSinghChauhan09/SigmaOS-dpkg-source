@@ -495,11 +495,17 @@ impl Control {
     /// `parse($fh, $desc)` — parse one stanza; returns true if fields
     /// were parsed. `$desc` used in `syntax error in %s at line %d`.
     pub fn parse<R: BufRead>(&mut self, fh: &mut R, desc: &str) -> bool {
+        let mut dot = 0u64;
+        self.parse_dot(fh, desc, &mut dot)
+    }
+
+    /// `parse($fh, $desc)` with perl's `$.` — the cumulative input line
+    /// number of the filehandle, shared across stanzas parsed from it.
+    pub fn parse_dot<R: BufRead>(&mut self, fh: &mut R, desc: &str, dot: &mut u64) -> bool {
         let mut paraborder = true;
         let mut parabody = false;
         let mut cf: Option<String> = None;
         let mut expect_pgp_sig = false;
-        let mut lineno = 0u64;
 
         // perl <FH> line semantics: each iteration is one line incl \n.
         let mut raw = String::new();
@@ -514,7 +520,7 @@ impl Control {
                 }
             };
             let _ = n;
-            lineno += 1;
+            *dot += 1;
             // chomp: remove trailing \n (and \r\n handled by \s strip)
             if raw.ends_with('\n') {
                 raw.pop();
@@ -548,13 +554,13 @@ impl Control {
                 let name = name.unwrap();
                 let value = value.unwrap_or_default();
                 if lead == '-' {
-                    self.parse_error(desc, lineno, "field cannot start with a hyphen");
+                    self.parse_error(desc, *dot, "field cannot start with a hyphen");
                 }
                 if self.exists(&name) {
                     if !self.allow_duplicate {
                         self.parse_error(
                             desc,
-                            lineno,
+                            *dot,
                             &format!("duplicate field {} found", field_capitalize(&name)),
                         );
                     }
@@ -576,7 +582,7 @@ impl Control {
                 if !rest.contains(|c: char| !c.is_whitespace()) {
                     self.parse_error(
                         desc,
-                        lineno,
+                        *dot,
                         "line with unknown format (not field-colon-value)",
                     );
                 }
@@ -595,7 +601,7 @@ impl Control {
                 let _ = &mut lineval;
                 let cf = match &cf {
                     Some(c) => c.clone(),
-                    None => self.parse_error(desc, lineno, "continued value line not in field"),
+                    None => self.parse_error(desc, *dot, "continued value line not in field"),
                 };
                 // all-dots check on $line (the captured group)
                 if lineval.chars().all(|c| c == '.') && !lineval.is_empty() {
@@ -619,12 +625,12 @@ impl Control {
                             Ok(0) => {
                                 self.parse_error(
                                     desc,
-                                    lineno,
+                                    *dot,
                                     "expected OpenPGP signature, found end of file after blank line",
                                 );
                             }
                             Ok(_) => {
-                                lineno += 1;
+                                *dot += 1;
                                 let l = raw.trim_end().to_string();
                                 if l.trim().is_empty() {
                                     continue;
@@ -632,7 +638,7 @@ impl Control {
                                 if !l.starts_with("-----BEGIN PGP SIGNATURE-----") {
                                     self.parse_error(
                                         desc,
-                                        lineno,
+                                        *dot,
                                         &format!(
                                             "expected OpenPGP signature, found something else '{}'",
                                             l
@@ -654,7 +660,7 @@ impl Control {
                         match fh.read_line(&mut raw) {
                             Ok(0) => break,
                             Ok(_) => {
-                                lineno += 1;
+                                *dot += 1;
                                 if raw.trim_end().starts_with("-----END PGP SIGNATURE-----") {
                                     found_end = true;
                                     break;
@@ -667,7 +673,7 @@ impl Control {
                         }
                     }
                     if !found_end {
-                        self.parse_error(desc, lineno, "unfinished OpenPGP signature");
+                        self.parse_error(desc, *dot, "unfinished OpenPGP signature");
                     }
                     self.is_pgp_signed = true;
                 }
@@ -685,7 +691,7 @@ impl Control {
                         match fh.read_line(&mut raw) {
                             Ok(0) => break,
                             Ok(_) => {
-                                lineno += 1;
+                                *dot += 1;
                                 if raw.trim().is_empty() {
                                     break;
                                 }
@@ -697,19 +703,19 @@ impl Control {
                         }
                     }
                 } else {
-                    self.parse_error(desc, lineno, "OpenPGP signature not allowed here");
+                    self.parse_error(desc, *dot, "OpenPGP signature not allowed here");
                 }
             } else {
                 self.parse_error(
                     desc,
-                    lineno,
+                    *dot,
                     "line with unknown format (not field-colon-value)",
                 );
             }
         }
 
         if expect_pgp_sig && !self.is_pgp_signed {
-            self.parse_error(desc, lineno, "unfinished OpenPGP signature");
+            self.parse_error(desc, *dot, "unfinished OpenPGP signature");
         }
         cf.is_some()
     }
@@ -1066,24 +1072,25 @@ impl ControlInfo {
     /// `parse($fh, $desc)`.
     pub fn parse<R: BufRead>(&mut self, fh: &mut R, desc: &str) {
         self.reset();
+        let mut dot = 0u64;
         let mut cdata = Control::new(CTRL_TMPL_SRC);
-        if !cdata.parse(fh, desc) {
+        if !cdata.parse_dot(fh, desc, &mut dot) {
             return;
         }
         if !cdata.exists("Source") {
-            cdata.parse_error(desc, 0, "first stanza lacks a 'Source' field");
+            cdata.parse_error(desc, dot, "first stanza lacks a 'Source' field");
         }
         self.source = Some(cdata);
         loop {
             let mut cdata = Control::new(CTRL_TMPL_PKG);
-            if !cdata.parse(fh, desc) {
+            if !cdata.parse_dot(fh, desc, &mut dot) {
                 break;
             }
             if !cdata.exists("Package") {
-                cdata.parse_error(desc, 0, "stanza lacks the 'Package' field");
+                cdata.parse_error(desc, dot, "stanza lacks the 'Package' field");
             }
             if !cdata.exists("Architecture") {
-                cdata.parse_error(desc, 0, "stanza lacks the 'Architecture' field");
+                cdata.parse_error(desc, dot, "stanza lacks the 'Architecture' field");
             }
             self.packages.push(cdata);
         }
@@ -1142,13 +1149,19 @@ impl TestsEntry {
 
     /// Entry parse — requires Tests or Test-Command.
     pub fn parse<R: BufRead>(&mut self, fh: &mut R, desc: &str) -> bool {
-        if !self.ctrl.parse(fh, desc) {
+        let mut dot = 0u64;
+        self.parse_dot(fh, desc, &mut dot)
+    }
+
+    /// `parse` sharing perl's `$.` across entries on the same filehandle.
+    pub fn parse_dot<R: BufRead>(&mut self, fh: &mut R, desc: &str, dot: &mut u64) -> bool {
+        if !self.ctrl.parse_dot(fh, desc, dot) {
             return false;
         }
         if !self.ctrl.exists("Tests") && !self.ctrl.exists("Test-Command") {
             self.ctrl.parse_error(
                 desc,
-                0,
+                *dot,
                 "stanza lacks either 'Tests' or 'Test-Command' fields",
             );
         }
@@ -1189,10 +1202,11 @@ impl ControlTests {
 
     /// `parse($fh, $desc)` — returns count.
     pub fn parse<R: BufRead>(&mut self, fh: &mut R, desc: &str) -> usize {
+        let mut dot = 0u64;
         let mut count = 0;
         loop {
             let mut item = TestsEntry::new();
-            if !item.parse(fh, desc) {
+            if !item.parse_dot(fh, desc, &mut dot) {
                 break;
             }
             self.items.push(item);
