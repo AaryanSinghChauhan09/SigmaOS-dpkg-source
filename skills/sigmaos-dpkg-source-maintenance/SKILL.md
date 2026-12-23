@@ -27,8 +27,8 @@ Use this skill whenever modifying `SigmaOS-dpkg-source` code, tests, manifests, 
 
 - **Working State:** Implemented — dpkg-source CLI/library present; faithful-port audit pending
 - **Maturity:** Functional; pre-parity-audit
-- **Test Evidence:** 10 cargo tests; differential parity vs installed reference not yet run (tracked in wiki REMAINING_WORK.md P1 queue)
-- **Next Milestone:** Differential-verify against the installed reference tool, then port gaps (see wiki REMAINING_WORK.md)
+- **Test Evidence:** cargo tests + tests/build-deb.sh PASS; **differential-verified ~50 scenarios byte-identical vs dpkg-source 1.22.6 (2026-12-23)** — all formats (1.0/2.0/3.0 native+quilt), -Z compressions, -i/-I, -D/-U/-V/-c/-l/-F, hooks, -x extraction, error paths, SOURCE_DATE_EPOCH
+- **Next Milestone:** --diffghz, signature support, wider fixture coverage
 - **CI Workflows:** .github/workflows/ci.yml
 - **Git State:** `main` @ c943bb8 clean, pushed
 
