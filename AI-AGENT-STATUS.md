@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dpkg-source
 - **Description:** dpkg-source-compatible Debian source package builder (.dsc + tarballs)
-- **Implementation:** Rust — 15 source file(s), ~7272 LOC + 3 shell script(s), ~209 LOC
+- **Implementation:** Rust — 28 source file(s), ~13111 LOC + 3 shell script(s), ~209 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 1
-- **Last commit:** fix: define root before repo_of so check resolves deps under set -u (2026-12-22)
-- **Working tree:** 13 uncommitted change(s)
+- **Last commit:** docs: expand README with usage, maturity, and agent guidance (2026-12-22)
+- **Working tree:** 22 uncommitted change(s)
 
 ## Connection status
 
