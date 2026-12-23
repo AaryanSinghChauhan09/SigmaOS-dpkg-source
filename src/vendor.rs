@@ -198,7 +198,18 @@ fn vendor_kind_cached() -> VendorKind {
     static CACHE: Mutex<Option<VendorKind>> = Mutex::new(None);
     let mut c = CACHE.lock().unwrap();
     if c.is_none() {
-        *c = Some(VendorKind::current());
+        let kind = VendorKind::current();
+        // perl `get_vendor_object` resolves the winning module via
+        // `require` inside eval — a successful (cold) require leaves
+        // `$!` = 0 regardless of earlier file-test failures.
+        let module = match kind {
+            VendorKind::Debian => "Debian",
+            VendorKind::Devuan => "Devuan",
+            VendorKind::Ubuntu => "Ubuntu",
+            VendorKind::Default => "Default",
+        };
+        sigmaos_dpkg_shlibs::perl_require(&format!("Dpkg::Vendor::{module}"));
+        *c = Some(kind);
     }
     c.unwrap()
 }

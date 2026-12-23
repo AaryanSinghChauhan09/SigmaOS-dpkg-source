@@ -483,6 +483,10 @@ impl Package {
                 ))
             }
         };
+        // `require $module` inside the eval succeeded — first (cold)
+        // require clears `$!`; warm requires preserve it.
+        let module_rs = format!("Dpkg::Source::Package::{module_label}");
+        dp::perl_require(&module_rs);
         // CURRENT_MINOR_VERSION is '0' for all implemented modules.
         let module_minor = "0";
         if update_format {

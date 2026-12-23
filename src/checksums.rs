@@ -159,13 +159,19 @@ impl Checksums {
 
         for (alg, spec) in ALGS {
             let fh = match File::open(file) {
-                Ok(f) => f,
+                Ok(f) => {
+                    // perl `open` succeeds but leaves `$!` = ENOTTY;
+                    // the following `read`s reset it to 0.
+                    dp::set_errno(&std::io::Error::from_raw_os_error(25));
+                    f
+                }
                 Err(e) => {
                     dp::set_errno(&e);
                     proc::syserr(&proc::sprintf("cannot open file %s", &[file]));
                 }
             };
             let newsum = hex_digest(spec.digest, fh);
+            dp::set_errno(&std::io::Error::from_raw_os_error(0));
             if !update {
                 if let Some(old) = self.checksums.get(&key).and_then(|m| m.get(*alg)) {
                     if old != &newsum {

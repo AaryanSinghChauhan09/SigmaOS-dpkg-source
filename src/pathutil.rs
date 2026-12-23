@@ -5,12 +5,16 @@ use std::os::unix::fs::MetadataExt;
 
 use crate::proc;
 
-/// `-x $cmd` test used by `find_command`.
+/// `-x $cmd` test used by `find_command` — perl uses access(2)
+/// X_OK (true for directories too) and records `$!` on failure.
 fn is_executable(path: &str) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    fs::metadata(path)
-        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
+    match rustix::fs::access(path, rustix::fs::Access::EXEC_OK) {
+        Ok(()) => true,
+        Err(e) => {
+            sigmaos_dpkg_shlibs::set_errno(&std::io::Error::from_raw_os_error(e.raw_os_error()));
+            false
+        }
+    }
 }
 
 /// `Dpkg::Path::find_command($cmd)` — absolute/relative path with `/`

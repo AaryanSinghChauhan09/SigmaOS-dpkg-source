@@ -403,6 +403,68 @@ impl Patch {
         }
     }
 
+    /// `File::Find::find({wanted, no_chdir => 1}, $root)` order.
+    ///
+    /// perl reads each directory with `readdir` (unsorted), calls
+    /// `wanted` on non-directory entries inline, and defers directory
+    /// entries (wanted + recursion) until all siblings are done —
+    /// each deferred dir is fully traversed before the next, in
+    /// readdir order. At most `st_nlink - 2` entries per directory
+    /// are treated as deferrable subdirs; with `nlink < 2` every
+    /// entry is lstat-checked instead. `.`/`..` are skipped by
+    /// `skip_pattern` (Rust `read_dir` never yields them).
+    /// `$fn` — path relative to the find root (`'.'` for the root).
+    fn rel_fn(path: &str, root: &str) -> String {
+        if path == root {
+            ".".to_string()
+        } else {
+            path.strip_prefix(root)
+                .unwrap_or(path)
+                .trim_start_matches('/')
+                .to_string()
+        }
+    }
+
+    fn file_find_order(root: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut stack = vec![root.to_string()];
+        while let Some(dir) = stack.pop() {
+            out.push(dir.clone());
+            let entries = match fs::read_dir(&dir) {
+                Ok(rd) => rd.filter_map(|e| e.ok()).collect::<Vec<_>>(),
+                Err(e) => {
+                    // File::Find warns `Can't opendir(...)` and skips.
+                    dp::set_errno(&e);
+                    eprintln!("Can't opendir({dir}): {}", dp::errno_string());
+                    continue;
+                }
+            };
+            let nlink = fs::symlink_metadata(&dir).map(|m| m.nlink()).unwrap_or(0);
+            let mut subcount = if nlink >= 2 {
+                nlink.saturating_sub(2)
+            } else {
+                u64::MAX
+            };
+            let mut subdirs = Vec::new();
+            for entry in entries {
+                let path = entry.path().display().to_string();
+                let is_dir = fs::symlink_metadata(&path)
+                    .map(|m| m.is_dir())
+                    .unwrap_or(false);
+                if is_dir && subcount > 0 {
+                    subcount -= 1;
+                    subdirs.push(path);
+                } else {
+                    out.push(path);
+                }
+            }
+            for sd in subdirs.iter().rev() {
+                stack.push(sd.clone());
+            }
+        }
+        out
+    }
+
     fn scan_dir_new(
         &mut self,
         old: &str,
@@ -413,23 +475,8 @@ impl Patch {
         files_in_new: &mut HashMap<String, bool>,
     ) -> Vec<DiffFile> {
         let mut out = Vec::new();
-        let mut stack = vec![new.to_string()];
-        // File::Find is depth-first pre-order with readdir order.
-        while let Some(dir) = stack.pop() {
-            // process dir's entries: wanted on each, recurse dirs after
-            let mut entries = match fs::read_dir(&dir) {
-                Ok(rd) => rd.filter_map(|e| e.ok()).collect::<Vec<_>>(),
-                Err(e) => {
-                    dp::set_errno(&e);
-                    proc::syserr(&format!("cannot read directory {dir}"));
-                }
-            };
-            // readdir order preserved; directories recursed depth-first
-            // after their wanted() call — emulate with an explicit stack
-            // of (path, is_dir) in reverse.
-            let mut subdirs = Vec::new();
-            for entry in entries.drain(..) {
-                let path = entry.path().display().to_string();
+        for path in Self::file_find_order(new) {
+            {
                 let lstat = match fs::symlink_metadata(&path) {
                     Ok(m) => m,
                     Err(e) => {
@@ -437,11 +484,7 @@ impl Patch {
                         proc::syserr(&format!("cannot stat file {path}"));
                     }
                 };
-                let fn_ = if path.len() > new.len() + 1 {
-                    path[new.len() + 1..].to_string()
-                } else {
-                    ".".to_string()
-                };
+                let fn_ = Self::rel_fn(&path, new);
                 if diff_ignore(&fn_) {
                     continue;
                 }
@@ -521,14 +564,9 @@ impl Patch {
                         }
                         _ => {}
                     }
-                    subdirs.push(path);
                 } else {
                     self.fail_with_msg(&path, "unknown file type");
                 }
-            }
-            // File::Find recurses into subdirs depth-first, in order.
-            for sd in subdirs {
-                stack.push(sd);
             }
         }
         out
@@ -543,18 +581,8 @@ impl Patch {
         include_removal: Option<bool>,
     ) -> Vec<DiffFile> {
         let mut out = Vec::new();
-        let mut stack = vec![old.to_string()];
-        while let Some(dir) = stack.pop() {
-            let mut entries = match fs::read_dir(&dir) {
-                Ok(rd) => rd.filter_map(|e| e.ok()).collect::<Vec<_>>(),
-                Err(e) => {
-                    dp::set_errno(&e);
-                    proc::syserr(&format!("cannot read directory {dir}"));
-                }
-            };
-            let mut subdirs = Vec::new();
-            for entry in entries.drain(..) {
-                let path = entry.path().display().to_string();
+        for path in Self::file_find_order(old) {
+            {
                 let lstat = match fs::symlink_metadata(&path) {
                     Ok(m) => m,
                     Err(e) => {
@@ -562,11 +590,7 @@ impl Patch {
                         proc::syserr(&format!("cannot stat file {path}"));
                     }
                 };
-                let fn_ = if path.len() > old.len() + 1 {
-                    path[old.len() + 1..].to_string()
-                } else {
-                    ".".to_string()
-                };
+                let fn_ = Self::rel_fn(&path, old);
                 if diff_ignore(&fn_) || files_in_new.contains_key(&fn_) {
                     continue;
                 }
@@ -592,15 +616,11 @@ impl Patch {
                     }
                 } else if ft.is_dir() {
                     proc::warningf(&format!("ignoring deletion of directory {fn_}"), &[]);
-                    subdirs.push(path);
                 } else if ft.is_symlink() {
                     proc::warningf(&format!("ignoring deletion of symlink {fn_}"), &[]);
                 } else {
                     self.fail_not_same_type(&path, "/dev/null", &fn_);
                 }
-            }
-            for sd in subdirs {
-                stack.push(sd);
             }
         }
         out
