@@ -3,6 +3,7 @@ name = "sigmaos-dpkg-source"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
+repository = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-source"
 description = "dpkg-source-compatible Debian source package builder (.dsc + tarballs)"
 
 [lib]
@@ -14,10 +15,10 @@ name = "dpkg-source"
 path = "src/main.rs"
 
 [dependencies]
-sigmaos-dpkg-shlibs = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-shlibs", rev = "361a6b6a27a00d4884c7da6e7273acc83eefb04c" }
+sigmaos-dpkg-shlibs = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-shlibs", rev = "37c89dd8a9750538373c3f678d550122881e380a" }
 sigmaos-dpkg-architecture = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-architecture", rev = "f67f9ca581f3c53ea36098d2d1be06de825f6c5d" }
 sigmaos-dpkg-checkbuilddeps = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-checkbuilddeps", rev = "baed5743250e740cd302592b27d086be72aed1b3" }
-sigmaos-dpkg-genchanges = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-genchanges", rev = "b78a740e716a5880c6c590b657df2b01d3eaf831" }
+sigmaos-dpkg-genchanges = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-genchanges", rev = "72fd087b6ead25c010131320ce62866b10a9444e" }
 md-5 = "0.10"
 sha1 = "0.10"
 sha2 = "0.10"
