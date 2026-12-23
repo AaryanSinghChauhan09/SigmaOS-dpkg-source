@@ -752,6 +752,7 @@ pub fn get_patch_header(pkg: &Package, dir: &str) -> String {
     let ch_info = sigmaos_dpkg_genchanges::changelog_parse_fields(
         ch_file.as_deref().unwrap_or("debian/changelog"),
         None,
+        15,
     );
     if ch_info.items.is_empty() {
         return String::new();

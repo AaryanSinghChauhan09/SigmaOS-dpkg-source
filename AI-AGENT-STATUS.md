@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dpkg-source
 - **Description:** dpkg-source-compatible Debian source package builder (.dsc + tarballs)
-- **Implementation:** Rust — 28 source file(s), ~13111 LOC + 3 shell script(s), ~209 LOC
+- **Implementation:** Rust — 28 source file(s), ~14692 LOC + 3 shell script(s), ~209 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 1
-- **Last commit:** docs: expand README with usage, maturity, and agent guidance (2026-12-22)
-- **Working tree:** 22 uncommitted change(s)
+- **Last commit:** chore: declare GPL-3.0-or-later license in manifest (2026-12-23)
+- **Working tree:** 3 uncommitted change(s)
 
 ## Connection status
 
@@ -26,9 +26,9 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## What's next
 
 - **Declared maturity:** `Implemented`
-- **Next milestone:** -x extraction, --diffghz, signature support
-- **Test evidence:** cargo test; tests/build-deb.sh PASS
-- Declared next milestone: -x extraction, --diffghz, signature support
+- **Next milestone:** --diffghz, signature support, wider fixture coverage
+- **Test evidence:** cargo test; tests/build-deb.sh PASS; differential-verified ~50 scenarios byte-identical vs dpkg-source 1.22.6 (2026-12-23)
+- Declared next milestone: --diffghz, signature support, wider fixture coverage
 - Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
 - Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
 

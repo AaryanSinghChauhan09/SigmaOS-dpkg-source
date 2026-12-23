@@ -579,6 +579,14 @@ pub fn wait_child(child: &mut Child, opts: &SpawnOpts, cmdline: &str) {
     finish_wait(child, opts);
 }
 
+/// perl `close $fh` on a pipe (pclose→waitpid): a clean child exit
+/// resets `$!` to 0; `system()`/waitpid alone leave `$!` untouched.
+pub fn pipe_wait_errno(st: &WaitStatus) {
+    if matches!(st, WaitStatus::Exited(0)) {
+        dp::set_errno(&std::io::Error::from_raw_os_error(0));
+    }
+}
+
 fn wait_with_timeout(child: &mut Child, timeout: Option<u64>, cmdline: &str) -> WaitStatus {
     if let Some(t) = timeout {
         // perl uses alarm+TERM; emulate with a polling wait.

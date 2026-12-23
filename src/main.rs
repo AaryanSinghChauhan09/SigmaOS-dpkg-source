@@ -592,6 +592,7 @@ fn real_main() -> i32 {
         let cl_fields = gc::changelog_parse_fields(
             options.changelog_file.as_deref().unwrap(),
             changelogformat.as_deref(),
+            15,
         );
         let mut changelog = control::Control::new(control::CTRL_CHANGELOG);
         for (k, v) in &cl_fields.items {

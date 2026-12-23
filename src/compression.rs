@@ -263,31 +263,62 @@ pub fn decompress_from_file(comp_name: &str, in_path: &str) -> (Child, ChildStdo
     )
 }
 
+/// perl `spawn()` forks; the *child* performs `open(STDIN|STDOUT, ...)`
+/// and `syserr`s on failure — the parent never sees the open error and
+/// only learns the child's exit status via `wait_child`. Emulate that
+/// here: print the child's `syserr` line non-fatally, record the exit
+/// status the child would have died with, then let `wait_filter`'s
+/// `subprocerr` report it.
+///
+/// The child's `die` status follows the same `$!` model: the failed
+/// open sets `$!` to the errno, but `syserr`→`report`→`setup_color`
+/// runs the color probe first when it hasn't run yet — under
+/// `DPKG_COLORS=auto` with non-tty stdout that probe overwrites `$!`
+/// with ENOTTY (25). A forked child inherits the parent's probe state.
+fn forked_child_open_failure(path: &str, e: &std::io::Error, verb: &str, cmdline: &str) -> ! {
+    dp::set_errno(e);
+    let errno = dp::last_errno();
+    let was_probed = dp::color_probed();
+    // Child-side report: prints "prog: error: cannot open|write PATH: ERR".
+    // Running it here also runs our own probe — matching the child's.
+    let msg = format!("{verb} {path}: {}", dp::errno_string());
+    eprint!("{}", dp::report("error", &msg));
+    // The child's `die` status: `$!` after its report. When the probe
+    // was not yet cached the child's report ran it, leaving ENOTTY.
+    let child_code = if was_probed { errno } else { dp::last_errno() };
+    let child_code = if child_code == 0 { 255 } else { child_code };
+    proc::set_wait(WaitStatus::Exited(child_code));
+    // Parent-side: wait_end_process → subprocerr (dies with parent's
+    // own `$!` model).
+    proc::subprocerr(cmdline);
+}
+
 fn spawn_filter(
     prog: Vec<String>,
     stdin_file: Option<&str>,
     stdout_file: Option<&str>,
 ) -> (Child, ChildStdin) {
+    let cmdline = prog.join(" ");
     let mut cmd = Command::new(&prog[0]);
     cmd.args(&prog[1..]);
     cmd.stdin(Stdio::piped());
     cmd.stdout(match stdout_file {
-        Some(f) => Stdio::from(fs::File::create(f).unwrap_or_else(|e| {
-            dp::set_errno(&e);
-            proc::syserr(&format!("cannot write {f}"));
-        })),
+        Some(f) => match fs::File::create(f) {
+            Ok(file) => Stdio::from(file),
+            Err(e) => forked_child_open_failure(f, &e, "cannot write", &cmdline),
+        },
         None => Stdio::piped(),
     });
     cmd.stderr(Stdio::inherit());
     if let Some(f) = stdin_file {
-        cmd.stdin(Stdio::from(fs::File::open(f).unwrap_or_else(|e| {
-            dp::set_errno(&e);
-            proc::syserr(&format!("cannot read {f}"));
-        })));
+        cmd.stdin(match fs::File::open(f) {
+            Ok(file) => Stdio::from(file),
+            Err(e) => forked_child_open_failure(f, &e, "cannot open", &cmdline),
+        });
     }
     let mut child = cmd.spawn().unwrap_or_else(|e| {
         dp::set_errno(&e);
-        proc::syserr(&format!("unable to execute {}", prog.join(" ")));
+        proc::syserr(&format!("unable to execute {cmdline}"));
     });
     let stdin = child.stdin.take().expect("piped stdin");
     (child, stdin)
@@ -298,20 +329,21 @@ fn spawn_filter_out(
     stdin_file: Option<&str>,
     _unused: Option<&str>,
 ) -> (Child, ChildStdout) {
+    let cmdline = prog.join(" ");
     let mut cmd = Command::new(&prog[0]);
     cmd.args(&prog[1..]);
     cmd.stdout(Stdio::piped());
     cmd.stderr(Stdio::inherit());
     cmd.stdin(match stdin_file {
-        Some(f) => Stdio::from(fs::File::open(f).unwrap_or_else(|e| {
-            dp::set_errno(&e);
-            proc::syserr(&format!("cannot read {f}"));
-        })),
+        Some(f) => match fs::File::open(f) {
+            Ok(file) => Stdio::from(file),
+            Err(e) => forked_child_open_failure(f, &e, "cannot open", &cmdline),
+        },
         None => Stdio::piped(),
     });
     let mut child = cmd.spawn().unwrap_or_else(|e| {
         dp::set_errno(&e);
-        proc::syserr(&format!("unable to execute {}", prog.join(" ")));
+        proc::syserr(&format!("unable to execute {cmdline}"));
     });
     let stdout = child.stdout.take().expect("piped stdout");
     (child, stdout)
@@ -327,6 +359,7 @@ pub fn wait_filter(child: &mut Child, cmdline: &str, nocheck: bool, allow_sigpip
             proc::syserr(&format!("wait for {cmdline}"));
         }
     };
+    proc::pipe_wait_errno(&st);
     proc::set_wait(st);
     if !nocheck && !st.is_success() {
         // allow_sigpipe: WIFSIGNALED && WTERMSIG == SIGPIPE tolerated
@@ -597,8 +630,10 @@ impl Drop for Input {
                 #[cfg(unix)]
                 {
                     use std::os::unix::process::ExitStatusExt;
-                    let ok = st.code() == Some(0) || st.signal() == Some(13); // SIGPIPE
-                    if !ok {
+                    if st.code() == Some(0) {
+                        proc::pipe_wait_errno(&WaitStatus::Exited(0));
+                    } else if st.signal() != Some(13) {
+                        // SIGPIPE death tolerated
                         proc::subprocerr(cmdline);
                     }
                 }

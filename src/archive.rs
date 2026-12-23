@@ -232,6 +232,7 @@ impl Archive {
                 proc::syserr("wait for tar -cf -");
             });
             let w = from_exit(st);
+            proc::pipe_wait_errno(&w);
             proc::set_wait(w);
             if !w.is_success() {
                 proc::subprocerr("tar -cf -");
@@ -252,6 +253,7 @@ impl Archive {
                 proc::syserr(&format!("wait for {cmdline}"));
             });
             let w = from_exit(st);
+            proc::pipe_wait_errno(&w);
             proc::set_wait(w);
             if !w.is_success() {
                 proc::subprocerr(&cmdline);
@@ -312,6 +314,7 @@ impl Archive {
                 proc::syserr(&format!("wait for {decomp_cmdline}"));
             });
             let w = from_exit(st);
+            proc::pipe_wait_errno(&w);
             proc::set_wait(w);
             let ok = w.is_success() || matches!(w, WaitStatus::Signaled(13));
             if !ok {
