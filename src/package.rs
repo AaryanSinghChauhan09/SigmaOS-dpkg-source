@@ -32,6 +32,19 @@ use sigmaos_dpkg_shlibs as dp;
 // Package-level defaults (get_/set_default_*)
 // ---------------------------------------------------------------------
 
+/// perl's `@INC` on the reference platform (dpkg 1.22.6, perl 5.38).
+const PERL_INC: &[&str] = &[
+    "/etc/perl",
+    "/usr/local/lib/x86_64-linux-gnu/perl/5.38.2",
+    "/usr/local/share/perl/5.38.2",
+    "/usr/lib/x86_64-linux-gnu/perl5/5.38",
+    "/usr/share/perl5",
+    "/usr/lib/x86_64-linux-gnu/perl-base",
+    "/usr/lib/x86_64-linux-gnu/perl/5.38",
+    "/usr/share/perl/5.38",
+    "/usr/local/lib/site_perl",
+];
+
 static DIFF_IGNORE_DEFAULT: Mutex<String> = Mutex::new(String::new());
 static DIFF_IGNORE_INIT: std::sync::Once = std::sync::Once::new();
 
@@ -207,6 +220,11 @@ pub struct PackageOptions {
     // misc
     pub origtardir: Option<String>,
     pub changelog_file: Option<String>,
+    /// perl `(eval N)` counter value reported by the `require` inside
+    /// `upgrade_object_type` when the format module is missing. 0 means
+    /// the extract/filename path default (18); the build-family path
+    /// (`Package->new(format => ...)` after the changelog parse) is 19.
+    pub perl_eval_num: u32,
     pub quiet: bool,
     pub compression: Option<String>,
     pub comp_level: Option<String>,
@@ -435,10 +453,35 @@ impl Package {
         };
         let kind = match FormatKind::resolve(&major, variant.as_deref()) {
             Some(k) => k,
-            None => proc::error(&proc::sprintf(
-                "source package format '%s' is not supported: Can't locate Dpkg/Source/Package/{}.pm",
-                &[&format_str, &module_label],
-            )),
+            None => {
+                // perl `eval qq{ require $module; ... }` dies with $@ —
+                // "Can't locate <path> in @INC ... at (eval N) line 2."
+                let eval_num = if self.options.perl_eval_num == 0 {
+                    18
+                } else {
+                    self.options.perl_eval_num
+                };
+                let module_path =
+                    format!("Dpkg/Source/Package/{}", module_label.replace("::", "/"));
+                let module_name = format!("Dpkg::Source::Package::{module_label}");
+                let inc = PERL_INC.join(" ");
+                // perl's `require` stats every @INC entry and fails with
+                // ENOENT — that becomes `$!` for the subsequent `die`.
+                dp::set_errno(&std::io::Error::from_raw_os_error(2));
+                proc::error(&proc::sprintf(
+                    "source package format '%s' is not supported: \
+                     Can't locate %s.pm in @INC \
+                     (you may need to install the %s module) \
+                     (@INC entries checked: %s) at (eval %d) line 2.\n",
+                    &[
+                        &format_str,
+                        &module_path,
+                        &module_name,
+                        &inc,
+                        &eval_num.to_string(),
+                    ],
+                ))
+            }
         };
         // CURRENT_MINOR_VERSION is '0' for all implemented modules.
         let module_minor = "0";

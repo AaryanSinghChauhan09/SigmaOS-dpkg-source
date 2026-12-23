@@ -130,6 +130,9 @@ fn version() -> ! {
 }
 
 fn usage(build_format: Option<&str>) -> ! {
+    // perl evaluates get_format_help() while concatenating the single
+    // printf argument — a bad --format dies before anything is printed.
+    let format_help = get_format_help(build_format);
     let pname = progname();
     let diff_re = get_default_diff_ignore_regex();
     let tar_ignores: Vec<String> = get_default_tar_ignore_pattern()
@@ -185,7 +188,7 @@ fn usage(build_format: Option<&str>) -> ! {
         compression::compression_get_default_level(),
     );
     print!("{text}");
-    print!("{}", get_format_help(build_format));
+    print!("{format_help}");
     print!(
         "\nGeneral options:\n\
          \x20     --threads-max=<threads>\n\
@@ -354,17 +357,31 @@ fn real_main() -> i32 {
     let mut opt_args: Vec<String> = Vec::new();
     let mut cmdline_options: Vec<String> = Vec::new();
 
+    // perl `setopmode`: a second command option is a usage error.
+    macro_rules! setopmode {
+        ($new:expr) => {{
+            if let Some(prev) = &opmode {
+                let new = $new.to_string();
+                proc::usageerrf(
+                    "two commands specified: --%s and --%s",
+                    &[prev.as_str(), new.as_str()],
+                );
+            }
+            opmode = Some($new.to_string());
+        }};
+    }
+
     // Phase 1: command scan — while first arg starts with '-'.
     while !argv.is_empty() && argv[0].starts_with('-') {
         let arg = argv.remove(0);
         match arg.as_str() {
-            "-b" | "--build" => opmode = Some("build".into()),
-            "-x" | "--extract" => opmode = Some("extract".into()),
-            "--before-build" => opmode = Some("before-build".into()),
-            "--after-build" => opmode = Some("after-build".into()),
-            "--commit" => opmode = Some("commit".into()),
+            "-b" | "--build" => setopmode!("build"),
+            "-x" | "--extract" => setopmode!("extract"),
+            "--before-build" => setopmode!("before-build"),
+            "--after-build" => setopmode!("after-build"),
+            "--commit" => setopmode!("commit"),
             "--print-format" => {
-                opmode = Some("print-format".into());
+                setopmode!("print-format");
                 // report_options(info_fh => \*STDERR)
                 dp::set_info_stderr(true);
             }
@@ -617,6 +634,9 @@ fn real_main() -> i32 {
         }
         let build_format = build_format.unwrap();
 
+        // perl's eval counter is one higher on this path: the changelog
+        // parse above ran one more eval than the extract path.
+        options.perl_eval_num = 19;
         let mut srcpkg = Package::from_format(&build_format, options);
         srcpkg.parse_cmdline_options(&cmdline_options);
 

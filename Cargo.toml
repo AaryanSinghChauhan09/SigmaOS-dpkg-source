@@ -17,7 +17,7 @@ path = "src/main.rs"
 sigmaos-dpkg-shlibs = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-shlibs", rev = "bbb81d770531b7487559241cfa7f812501aab3b8" }
 sigmaos-dpkg-architecture = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-architecture", rev = "f67f9ca581f3c53ea36098d2d1be06de825f6c5d" }
 sigmaos-dpkg-checkbuilddeps = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-checkbuilddeps", rev = "baed5743250e740cd302592b27d086be72aed1b3" }
-sigmaos-dpkg-genchanges = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-genchanges", rev = "c97461e0f8f23354a5ad53dae01fbe40c2b6f587" }
+sigmaos-dpkg-genchanges = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-genchanges", rev = "35af7f9c70f8cc3a1e29d9fdb9957e7bcdd2c7c0" }
 md-5 = "0.10"
 sha1 = "0.10"
 sha2 = "0.10"

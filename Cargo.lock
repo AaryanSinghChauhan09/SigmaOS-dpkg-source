@@ -468,7 +468,7 @@ dependencies = [
 [[package]]
 name = "sigmaos-dpkg-genchanges"
 version = "0.1.0"
-source = "git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-genchanges?rev=c97461e0f8f23354a5ad53dae01fbe40c2b6f587#c97461e0f8f23354a5ad53dae01fbe40c2b6f587"
+source = "git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-genchanges?rev=35af7f9c70f8cc3a1e29d9fdb9957e7bcdd2c7c0#35af7f9c70f8cc3a1e29d9fdb9957e7bcdd2c7c0"
 dependencies = [
  "chrono",
  "flate2",
@@ -477,7 +477,7 @@ dependencies = [
  "sha2",
  "sigmaos-dpkg-architecture 0.1.0 (git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-architecture.git?rev=0bcd830c7e03aae1a821d2bc00222bdcadd76d1f)",
  "sigmaos-dpkg-parsechangelog",
- "sigmaos-dpkg-shlibs 0.1.0 (git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-shlibs.git?rev=bbbec6dbd9e5fae6a30379760cd44e5e6a02fb75)",
+ "sigmaos-dpkg-shlibs",
  "xz2",
  "zstd",
 ]
@@ -491,17 +491,6 @@ source = "git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-parsechangelo
 name = "sigmaos-dpkg-shlibs"
 version = "0.1.0"
 source = "git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-shlibs?rev=bbb81d770531b7487559241cfa7f812501aab3b8#bbb81d770531b7487559241cfa7f812501aab3b8"
-dependencies = [
- "regex",
- "sigmaos-dpkg-architecture 0.1.0 (git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-architecture.git?rev=2ac9fba42eeae449666744ea3a4fd1ac34e2d072)",
- "sigmaos_dpkg",
- "thiserror",
-]
-
-[[package]]
-name = "sigmaos-dpkg-shlibs"
-version = "0.1.0"
-source = "git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-shlibs.git?rev=bbbec6dbd9e5fae6a30379760cd44e5e6a02fb75#bbbec6dbd9e5fae6a30379760cd44e5e6a02fb75"
 dependencies = [
  "regex",
  "sigmaos-dpkg-architecture 0.1.0 (git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-architecture.git?rev=2ac9fba42eeae449666744ea3a4fd1ac34e2d072)",
@@ -524,7 +513,7 @@ dependencies = [
  "sigmaos-dpkg-architecture 0.1.0 (git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-architecture?rev=f67f9ca581f3c53ea36098d2d1be06de825f6c5d)",
  "sigmaos-dpkg-checkbuilddeps",
  "sigmaos-dpkg-genchanges",
- "sigmaos-dpkg-shlibs 0.1.0 (git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-shlibs?rev=bbb81d770531b7487559241cfa7f812501aab3b8)",
+ "sigmaos-dpkg-shlibs",
  "xz2",
  "zstd",
 ]
