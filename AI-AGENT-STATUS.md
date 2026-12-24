@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dpkg-source
 - **Description:** dpkg-source-compatible Debian source package builder (.dsc + tarballs)
-- **Implementation:** Rust — 28 source file(s), ~14692 LOC + 3 shell script(s), ~209 LOC
+- **Implementation:** Rust — 28 source file(s), ~14771 LOC + 3 shell script(s), ~209 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 1
-- **Last commit:** chore: declare GPL-3.0-or-later license in manifest (2026-12-23)
-- **Working tree:** 3 uncommitted change(s)
+- **Last commit:** skills: add 10-distro parity benchmarks (2026-12-24)
+- **Working tree:** clean
 
 ## Connection status
 
@@ -26,9 +26,9 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## What's next
 
 - **Declared maturity:** `Implemented`
-- **Next milestone:** signature-verification paths (`--require-valid-signature`, keyrings), 3.0 (git)/(bzr)/(custom) depth, wider fixture coverage
-- **Test evidence:** cargo test; tests/build-deb.sh PASS; faithful port of dpkg-source 1.22.6 differential-verified (2026-12-23): 26/27 CLI scenarios byte-identical (1 = tempfile-name readdir nondeterminism); `-b` artifacts byte-identical for 1.0, 3.0 (native), 3.0 (quilt); `-x` .dsc trees+streams identical
-- Declared next milestone: signature-verification paths (`--require-valid-signature`, keyrings), 3.0 (git)/(bzr)/(custom) depth, wider fixture coverage
+- **Next milestone:** signature-verification paths (--require-valid-signature, keyrings), 3.0 (git)/(bzr)/(custom) depth, wider fixture coverage
+- **Test evidence:** cargo test; tests/build-deb.sh PASS; faithful port of dpkg-source 1.22.6 differential-verified (2026-12-23): 26/27 CLI scenarios byte-identical, -b artifacts byte-identical for 1.0/3.0-native/3.0-quilt, -x .dsc trees+streams identical, perl $!/$?/$@ exit-status model emulated
+- Declared next milestone: signature-verification paths (--require-valid-signature, keyrings), 3.0 (git)/(bzr)/(custom) depth, wider fixture coverage
 - Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
 - Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
 
